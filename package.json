@@ -1,0 +1,12 @@
+{
+  "name": "kb-studio",
+  "version": "0.1.0",
+  "description": "A local, read-only inspector for local-kb vaults",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "bin": { "kb-studio": "./bin/kb-studio.mjs" },
+  "scripts": { "start": "node bin/kb-studio.mjs", "test": "node --test" },
+  "license": "MIT",
+  "repository": "https://github.com/TaWerKa111/kb-studio",
+  "files": ["bin/", "src/", "public/"]
+}

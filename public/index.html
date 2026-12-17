@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>KB Studio</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="identity">
+      <span class="brand-mark" aria-hidden="true">⌘</span>
+      <div><strong>KB Studio</strong><div id="vault-name" class="muted">Loading vault…</div></div>
+    </div>
+    <button id="theme" type="button" aria-label="Switch color theme">Theme</button>
+  </header>
+  <nav aria-label="Vault views" class="tabs">
+    <button data-view="graph" type="button" aria-pressed="true">Knowledge graph</button>
+    <button data-view="drift" type="button" aria-pressed="false">Drift &amp; freshness</button>
+    <button data-view="search" type="button" aria-pressed="false">Search &amp; tokens</button>
+  </nav>
+  <div id="workspace">
+    <main>
+      <p id="startup-error" class="error" role="alert" hidden></p>
+      <section id="graph-view" aria-labelledby="graph-heading">
+        <div class="view-header">
+          <div><h1 id="graph-heading">Knowledge graph</h1><p id="graph-count" class="muted" aria-live="polite"></p></div>
+          <div class="controls">
+            <label>Kind <select id="graph-kind"></select></label>
+            <div class="zoom" aria-label="Graph zoom">
+              <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+              <button id="zoom-reset" type="button" aria-label="Reset zoom">100%</button>
+              <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+            </div>
+          </div>
+        </div>
+        <div id="graph-stage" class="graph-stage" tabindex="0" aria-label="Scrollable knowledge graph">
+          <svg id="graph" role="group" aria-label="Knowledge graph nodes and connections"></svg>
+          <p id="graph-empty" class="empty" hidden>No notes match this kind.</p>
+        </div>
+        <div class="legend">
+          <span><i></i> Project membership</span>
+          <span><i class="reference"></i> Note reference</span>
+        </div>
+      </section>
+      <section id="drift-view" aria-labelledby="drift-heading" hidden>
+        <div class="view-header">
+          <div><h1 id="drift-heading">Drift &amp; freshness</h1><p class="muted">Compare verified commits with current repository HEADs.</p></div>
+          <button id="refresh" type="button">Refresh</button>
+        </div>
+        <div id="freshness" class="metrics" aria-live="polite"></div>
+        <h2>Registered projects</h2>
+        <div id="projects" class="projects"></div>
+        <h2>Drifted notes</h2>
+        <div id="drifted" class="rows"></div>
+      </section>
+      <section id="search-view" aria-labelledby="search-heading" hidden>
+        <div class="view-header"><div><h1 id="search-heading">Search &amp; token budget</h1><p class="muted">Filter notes and estimate the cost of loading their context.</p></div></div>
+        <div class="filters">
+          <label>Search notes <input type="search" id="query" placeholder="Title, tag, heading or body"></label>
+          <label>Kind <select id="search-kind"></select></label>
+          <label>Project <select id="search-project"></select></label>
+        </div>
+        <div id="budget" class="metrics" aria-live="polite"></div>
+        <p id="search-count" class="muted" aria-live="polite"></p>
+        <div id="results" class="rows"></div>
+      </section>
+    </main>
+    <aside id="inspector" aria-labelledby="inspector-heading" hidden>
+      <div class="drawer-header">
+        <h2 id="inspector-heading" tabindex="-1">Note inspector</h2>
+        <button type="button" id="close-note" aria-label="Close note inspector">×</button>
+      </div>
+      <div id="note-content"></div>
+    </aside>
+  </div>
+</body>
+</html>
