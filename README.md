@@ -1,6 +1,6 @@
 # KB Studio
 
-KB Studio is a read-only browser inspector for [local-kb](https://github.com/TaWerKa111/local-kb) vaults. It runs directly on Node.js 20 or later with zero runtime dependencies. Install Git locally to see repository freshness.
+KB Studio is a read-only browser inspector for [local-kb](https://github.com/dadg-tech/local-kb) vaults. It runs directly on Node.js 20 or later with zero runtime dependencies. Install Git locally to see repository freshness.
 
 ## Run locally
 
