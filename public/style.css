@@ -1,50 +1,50 @@
 :root {
   color-scheme: light;
-  --bg: #eef3f7;
-  --surface: #fbfdff;
+  --bg: #EEF2F8;
+  --surface: #FFFFFF;
   --panel: #e4edf4;
-  --ink: #132a40;
-  --muted: #466077;
+  --ink: #092F43;
+  --muted: #485E72;
   --line: #b9ccdb;
-  --accent: #075caa;
+  --accent: #005BC5;
   --project: #087664;
   --contract: #215bbb;
   --adr: #69429f;
   --gotcha: #965100;
-  --error: #a12d32;
-  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --error: #AA243D;
+  font-family: system-ui, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #0c1725;
-    --surface: #132235;
+    --bg: #07090D;
+    --surface: #11151E;
     --panel: #192c42;
-    --ink: #e2edf8;
-    --muted: #a8bdd2;
+    --ink: #F3F7FB;
+    --muted: #B4C5DA;
     --line: #365069;
-    --accent: #84bdff;
+    --accent: #38BDF8;
     --project: #69dbc0;
     --contract: #8abaff;
     --adr: #cfabff;
     --gotcha: #ffc078;
-    --error: #ffa1a5;
+    --error: #FB8297;
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0c1725;
-  --surface: #132235;
+  --bg: #07090D;
+  --surface: #11151E;
   --panel: #192c42;
-  --ink: #e2edf8;
-  --muted: #a8bdd2;
+  --ink: #F3F7FB;
+  --muted: #B4C5DA;
   --line: #365069;
-  --accent: #84bdff;
+  --accent: #38BDF8;
   --project: #69dbc0;
   --contract: #8abaff;
   --adr: #cfabff;
   --gotcha: #ffc078;
-  --error: #ffa1a5;
+  --error: #FB8297;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -58,15 +58,18 @@ h3 { font-size: 1rem; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 button, input, select {
   font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line);
-  border-radius: 5px; padding: .48rem .68rem; min-width: 0;
+  border-radius: 10px; padding: .48rem .68rem; min-width: 0;
 }
 button { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: border-color 160ms ease, color 160ms ease; }
+}
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
 .masthead, .tabs { padding-inline: clamp(1rem, 4vw, 3.5rem); background: var(--surface); }
 .masthead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem; }
 .identity { display: flex; align-items: center; gap: .8rem; min-width: 0; overflow-wrap: anywhere; }
-.brand-mark { color: var(--accent); font-size: 1.45rem; background: var(--panel); border-radius: 8px; padding: .24rem .52rem; }
+.brand-mark { width: 44px; height: 44px; border-radius: 11px; }
 #vault-name { font-size: .84rem; }
 .tabs { display: flex; gap: 1.25rem; border-bottom: 1px solid var(--line); overflow: auto; }
 .tabs button { white-space: nowrap; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: .8rem 0 .6rem; color: var(--muted); }
