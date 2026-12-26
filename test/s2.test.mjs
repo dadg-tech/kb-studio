@@ -63,3 +63,10 @@ test('renames, unknown revisions, isolated reports and stale claims',async t => 
   assert.equal((await vault.note('kb://adr/c')).freshness.status,'unknown');
   assert.deepEqual((await (await loadVault(root,{reportsDir:null})).note('kb://adr/a')).findings,[]);
 });
+
+test('root anchors and classes respect directory boundaries',()=>{
+  assert.equal(matchGlob('nested/package.json','/package.json'),false);
+  assert.equal(matchGlob('package.json','/package.json'),true);
+  assert.equal(matchGlob('src/foo/bar.ts','src/foo[!x]bar.ts'),false);
+  assert.equal(matchGlob('src/fooZbar.ts','src/foo[A-Z]bar.ts'),true);
+});
