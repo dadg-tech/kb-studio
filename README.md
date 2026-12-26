@@ -42,3 +42,14 @@ The server serves bundled assets and makes no external requests. The browser sav
 Run `npm test`. The real-vault smoke test uses the sibling `local-kb/examples/vault` checkout when present. Set `KB_STUDIO_EXAMPLE_VAULT` to point at another copy of the example vault.
 
 The Markdown and YAML parsers are adapted from the MIT-licensed local-kb project. KB Studio is available under the [MIT License](LICENSE).
+
+## Inspect local findings
+
+Set `KB_PATH_RULES=v1` to use the same watched path syntax as Local KB.
+Set `KB_REPORTS_DIR` to an approved directory of local finding/v1 JSON reports before starting Studio.
+Without that setting Studio reads no reports. It skips links, malformed reports, unknown projects
+and files larger than 1 MiB. The overview counts rejected files.
+
+A note matches a finding when its projects include the report project and its `claim_id` matches the finding.
+The inspector shows the revision and marks old results as stale. It never updates Git pins.
+The browser receives selected fields, excluding local report and repository paths.

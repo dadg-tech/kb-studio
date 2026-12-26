@@ -1,3 +1,4 @@
+import { readReports } from './reports.mjs';
 import { constants } from 'node:fs';
 import { lstat, open, readdir, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -54,7 +55,7 @@ function inside(root, target) {
   return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
 }
 
-async function readLocal(root, file) {
+async function readLocal(root, file, limit = Infinity) {
   const actual = await realpath(file);
   if (!inside(root, actual) || !(await lstat(file)).isFile()) return null;
   const handle = await open(actual, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
@@ -64,6 +65,7 @@ async function readLocal(root, file) {
     if (!fdStat.isFile() || !afterPath || !inside(root, afterPath)) return null;
     const afterStat = await lstat(afterPath).catch(() => null);
     if (!afterStat || afterStat.dev !== fdStat.dev || afterStat.ino !== fdStat.ino) return null;
+    if (fdStat.size > limit) return null;
     return await handle.readFile('utf8');
   } finally {
     await handle.close();
@@ -104,7 +106,7 @@ function registerProjectNotes(projects, notes) {
     if (projectUris.has(project.slug)) continue;
     const note = notes.get(uriFor(id)) ?? makeNote('', id + '.md');
     if (!notes.has(note.uri)) {
-      note.frontmatter = project;
+      note.frontmatter = { slug: project.slug, name: project.name, summary: project.summary };
       note.title = String(project.name ?? project.slug);
       note.summary = String(project.summary ?? '');
       note.tokens = noteBudget(note, '');
@@ -158,7 +160,7 @@ function createGraph(notes, projectUris, resolve) {
   return { nodes, edges, incoming };
 }
 
-export async function loadVault(directory) {
+export async function loadVault(directory, {reportsDir = process.env.KB_REPORTS_DIR, pathRules} = {}) {
   const root = await realpath(directory);
   if (!(await stat(root)).isDirectory()) throw new Error('Vault must be a directory.');
   const registryFile = path.join(root, 'registry.yaml');
@@ -207,21 +209,26 @@ export async function loadVault(directory) {
 
   const { nodes, edges, incoming } = createGraph(notes, projectUris, resolve);
   let drift;
-  const getDrift = () => drift ??= inspectDrift(projects, notes.values(), root);
+  const getDrift = () => drift ??= inspectDrift(projects, notes.values(), root, pathRules);
+  let reports;
+  const getReports = repos => reports ??= readReports(reportsDir, repos, readLocal);
 
   return {
     graph: { nodes, edges },
     async overview() {
       const { repos, freshness } = await getDrift();
+      const report = await getReports(repos);
       const counts = Object.create(null);
       for (const node of nodes) counts[node.kind] = (counts[node.kind] ?? 0) + 1;
       const summaries = nodes.map((node) => ({ ...node, freshness: freshness.get(node.uri) }));
       return {
+        reports: { findings: report.findings.length, rejected: report.rejected },
         name: registry.vault_name || path.basename(root), counts, total: notes.size, fullVaultTokens,
         projects: projects.map((project) => {
           const related = summaries.filter((note) => note.projects.includes(project.slug));
           return {
-            ...project, uri: projectUris.get(project.slug), repo: repos.get(project.slug),
+            slug: project.slug, name: project.name, summary: project.summary, uri: projectUris.get(project.slug),
+            repo: { status: repos.get(project.slug).status, head: repos.get(project.slug).head },
             notes: related.length, drifted: related.filter((note) => note.freshness.status === 'drifted').length,
           };
         }),
@@ -256,8 +263,11 @@ export async function loadVault(directory) {
     async note(uri) {
       const { note, section } = resolve(uri);
       if (!note) return null;
-      const { freshness } = await getDrift();
-      return { ...note, section, incoming: incoming.get(note.uri) ?? [], freshness: freshness.get(note.uri) };
+      const { freshness, repos } = await getDrift();
+      const report = await getReports(repos);
+      const findings = report.findings.filter(f => f.claim === note.frontmatter.claim_id && note.projects.includes(f.project));
+      const {root_path, ...frontmatter} = note.frontmatter;
+      return { ...note, frontmatter, findings, section, incoming: incoming.get(note.uri) ?? [], freshness: freshness.get(note.uri) };
     },
   };
 }

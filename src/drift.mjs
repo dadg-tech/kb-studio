@@ -1,3 +1,4 @@
+import { matchGlob, validateRule } from './path-v1.mjs';
 import { execFile } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -36,7 +37,7 @@ async function projectHead(rootPath, vaultRoot) {
   }
 }
 
-function matches(file, pattern) {
+export function matches(file, pattern) {
   const normalized = pattern.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, '/**');
   if (normalized.endsWith('/**') && file === normalized.slice(0, -3)) return true;
   const parts = normalized.match(/\*\*\/|\*\*|\*|\?|./gu) ?? [];
@@ -66,7 +67,7 @@ async function revisionDiff(repo, verified) {
   }
 }
 
-export async function inspectDrift(projects, notes, root) {
+export async function inspectDrift(projects, notes, root, rules = process.env.KB_PATH_RULES ?? 'legacy') {
   const repos = new Map();
   for (const project of projects) repos.set(project.slug, await projectHead(project.root_path, root));
   const revisions = new Map();
@@ -78,7 +79,9 @@ export async function inspectDrift(projects, notes, root) {
       const repo = repos.get(project);
       const detail = { project, verified, head: repo?.head ?? null, status: repo?.status ?? 'unknown' };
       details.push(detail);
+      detail.reason = detail.status;
       if (repo?.status !== 'available') continue;
+      detail.reason = 'unknown_revision';
       detail.status = 'unknown';
       // Only commit hashes are accepted from YAML.
       if (!/^[a-f\d]{4,64}$/i.test(verified)) continue;
@@ -88,9 +91,17 @@ export async function inspectDrift(projects, notes, root) {
       if (!diff) continue;
 
       const patterns = note.watched_paths[project] ?? [];
-      detail.touched = patterns.length ? diff.files.filter((file) => patterns.some((pattern) => matches(file, pattern))) : diff.files;
+      const error = rules === 'v1' ? patterns.map(validateRule).find(Boolean)
+        : rules === 'legacy' ? null : 'unsupported_version';
+      if (error) {
+        detail.reason = error;
+        continue;
+      }
+      const match = rules === 'v1' ? matchGlob : matches;
+      detail.touched = patterns.length ? diff.files.filter(file => patterns.some(pattern => match(file, pattern))) : diff.files;
       detail.commitsBehind = diff.commitsBehind;
       detail.status = (patterns.length ? detail.touched.length : diff.commitsBehind || detail.touched.length) ? 'drifted' : 'fresh';
+      detail.reason = detail.status === 'drifted' ? 'changed' : diff.commitsBehind ? 'unrelated' : 'same_revision';
     }
     const status = ['drifted', 'missing', 'unknown', 'fresh'].find((value) => details.some((item) => item.status === value));
     freshness.set(note.uri, { status: status ?? 'unverified', details });
