@@ -164,7 +164,7 @@ function renderOverview(data) {
     card.append(title);
     if (project.summary) card.append(element('p', project.summary, 'muted'));
     card.append(
-      element('code', project.repo.path || 'No registry path', 'muted'),
+      element('code', project.slug, 'muted'),
       element('small', status, 'status ' + project.repo.status),
       element('small', project.notes + ' notes · ' + project.drifted + ' drifted', 'muted'),
     );
@@ -274,6 +274,12 @@ async function openNote(uri, trigger) {
       element('small', (labels.get(note.kind) ?? note.kind) + ' · ' + note.freshness.status, 'status ' + note.freshness.status),
     ];
     if (note.summary) content.push(element('p', note.summary));
+    for (const detail of note.freshness.details) {
+      content.push(element('small', [detail.project, detail.reason, detail.verified, detail.head || 'unknown'].join(' · '), 'muted'));
+    }
+    for (const finding of note.findings) {
+      content.push(element('p', [finding.rule, finding.status, finding.change, finding.revision, finding.head.slice(0, 12)].join(' · ')));
+    }
     content.push(metadata);
     if (note.body) content.push(body);
     content.push(renderRefs('Outgoing links', note.outgoing, 'No outgoing links.'));
