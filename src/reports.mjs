@@ -1,5 +1,6 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 const sha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 const identifier = /^[a-zA-Z0-9_.:-]{1,160}$/;
@@ -29,6 +30,7 @@ function parseReport(raw, repos) {
 
 export async function readReports(directory, repos, readLocal) {
   const result = { findings:[], rejected:0 };
+  const seen = new Set();
   if (!directory) return result;
   try {
     if (!(await lstat(directory)).isDirectory()) throw new Error('Invalid directory');
@@ -38,7 +40,10 @@ export async function readReports(directory, repos, readLocal) {
       try {
         const raw = await readLocal(root,path.join(root,file),maxSize);
         if (!raw) throw new Error('Missing file');
+        const digest = createHash('sha256').update(raw).digest('hex');
+        if (seen.has(digest)) continue;
         result.findings.push(...parseReport(raw,repos));
+        seen.add(digest);
       } catch { result.rejected++; }
     }
   } catch { result.rejected++; }

@@ -43,6 +43,7 @@ test('renames, unknown revisions, isolated reports and stale claims',async t => 
       source:{path:root,line:1},evidence:{path:repo,reason:'script_missing'}}]};
   const put = (file,value) => fs.writeFileSync(reportsDir+'/'+file+'.json',JSON.stringify(value));
   put('now',report);
+  put('replay',report);
   put('old',{...report,head:base});
   put('wrong',{...report,schema:'v2'});
   put('badsha',{...report,head:'abcd'});
