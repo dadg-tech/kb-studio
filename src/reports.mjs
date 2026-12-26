@@ -23,7 +23,7 @@ function parseReport(raw, repos) {
         !['valid','invalid','candidate','unknown'].includes(f.status) ||
         !['npm-script','instruction-path'].includes(f.rule) ||
         !['new','unchanged','removed','resolved'].includes(f.change)) throw new Error('Invalid finding');
-    return { project:report.project, head:report.head, claim, status:f.status, rule:f.rule, change:f.change,
+    return { project:report.project, head:report.head, line:f.source.line, claim, status:f.status, rule:f.rule, change:f.change,
       revision:!repo.head ? 'unknown' : repo.head === report.head ? 'current' : 'stale' };
   });
 }

@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import { readReports } from './reports.mjs';
 import { constants } from 'node:fs';
 import { lstat, open, readdir, realpath, stat } from 'node:fs/promises';
@@ -92,6 +93,7 @@ function makeNote(raw, relPath) {
   if (!identifier.test(note.id)) return null;
   if (note.kind === 'project' && !note.projects.length) note.projects.push(path.posix.basename(note.id));
   note.uri = uriFor(note.id);
+  note.hash = createHash('sha256').update(raw).digest('hex');
   note.tokens = noteBudget(note, raw);
   return note;
 }
@@ -220,7 +222,14 @@ export async function loadVault(directory, {reportsDir = process.env.KB_REPORTS_
       const report = await getReports(repos);
       const counts = Object.create(null);
       for (const node of nodes) counts[node.kind] = (counts[node.kind] ?? 0) + 1;
-      const summaries = nodes.map((node) => ({ ...node, freshness: freshness.get(node.uri) }));
+      const summaries = nodes.map(node => {
+        const note=notes.get(node.uri);
+        const meta=note.frontmatter;
+        const time=Date.parse(note.verified_at);
+        return {...node, freshness:freshness.get(node.uri),owner:String(meta.owner??''),
+          severity:String(meta.severity??'unknown'),reads:Number(meta.reads)||0,
+          age:Number.isFinite(time)?Math.floor((Date.now()-time)/86400000):null};
+      });
       return {
         reports: { findings: report.findings.length, rejected: report.rejected },
         name: registry.vault_name || path.basename(root), counts, total: notes.size, fullVaultTokens,
@@ -232,7 +241,8 @@ export async function loadVault(directory, {reportsDir = process.env.KB_REPORTS_
             notes: related.length, drifted: related.filter((note) => note.freshness.status === 'drifted').length,
           };
         }),
-        drifted: summaries.filter((note) => note.freshness.status === 'drifted'),
+        drifted: summaries.filter(note => note.freshness.status === 'drifted')
+          .sort((a,b)=>b.reads-a.reads || a.uri.localeCompare(b.uri)),
         freshness: summaries.reduce((counts, note) => {
           const status = note.freshness.status;
           counts[status] = (counts[status] ?? 0) + 1;
@@ -267,7 +277,19 @@ export async function loadVault(directory, {reportsDir = process.env.KB_REPORTS_
       const report = await getReports(repos);
       const findings = report.findings.filter(f => f.claim === note.frontmatter.claim_id && note.projects.includes(f.project));
       const {root_path, ...frontmatter} = note.frontmatter;
-      return { ...note, frontmatter, findings, section, incoming: incoming.get(note.uri) ?? [], freshness: freshness.get(note.uri) };
+      let answer=null;
+      if(process.env.KB_ANSWERS_DIR) {
+        try {
+          const dir=await realpath(process.env.KB_ANSWERS_DIR);
+          const data=JSON.parse(await readLocal(dir,path.join(dir,note.hash+'.json'),1048576));
+          if(data.schema==='answer/v1' && data.uri===note.uri && data.hash===note.hash &&
+             note.projects.includes(data.project) && data.head && repos.get(data.project)?.head===data.head &&
+             typeof data.text==='string' && Number.isSafeInteger(data.limit) && data.limit>0) {
+            answer={text:data.text,limit:data.limit,diff:String(data.diff??'').slice(0,4096)};
+          }
+        } catch { answer=null; }
+      }
+      return { ...note, frontmatter, findings, answer, section, incoming: incoming.get(note.uri) ?? [], freshness: freshness.get(note.uri) };
     },
   };
 }
