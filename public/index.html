@@ -53,11 +53,17 @@
         <div id="freshness" class="metrics" aria-live="polite"></div>
         <h2>Registered projects</h2>
         <div id="projects" class="projects"></div>
-        <h2>Drifted notes</h2>
+        <h2>Review queue</h2>
+        <div class="filters">
+          <label>Owner<input id="review-owner" type="search"></label>
+          <label>Project<input id="review-project" type="search"></label>
+          <label>Severity<input id="review-severity" type="search"></label>
+          <label>Minimum days<input id="review-age" type="number" min="0"></label>
+        </div>
         <div id="drifted" class="rows"></div>
       </section>
       <section id="search-view" aria-labelledby="search-heading" hidden>
-        <div class="view-header"><div><h1 id="search-heading">Search &amp; token budget</h1><p class="muted">Filter notes and estimate the cost of loading their context.</p></div></div>
+        <div class="view-header"><div><h1 id="search-heading">Search &amp; token budget</h1><p class="muted">Studio search. Filter notes and estimate the cost of loading their context.</p></div></div>
         <div class="filters">
           <label>Search notes <input type="search" id="query" placeholder="Title, tag, heading or body"></label>
           <label>Kind <select id="search-kind"></select></label>

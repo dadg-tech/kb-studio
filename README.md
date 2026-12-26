@@ -53,3 +53,15 @@ and files larger than 1 MiB. The overview counts rejected files.
 A note matches a finding when its projects include the report project and its `claim_id` matches the finding.
 The inspector shows the revision and marks old results as stale. It never updates Git pins.
 The browser receives selected fields, excluding local report and repository paths.
+
+## Review queue
+
+Filter drifted notes by owner, project, severity and age. Optional reads frontmatter influences ordering.
+Escape closes the inspector and returns to the selected row. Copy the URL for a note link.
+Set KB_ANSWERS_DIR to a trusted directory containing HASH.json exports from Local KB.
+A matching note hash, project and revision are required. Proposal downloads expire after one day.
+Use kb proposal FILE to review the change before explicit application.
+
+KB_DECISION_SOURCES optionally points to a private local JSON array. Each entry has an id, project,
+absolute directory containing exported .decision.json files and enabled set to true.
+Disable the entry to revoke it on the next read. Close already open inspectors to discard displayed text.

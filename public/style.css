@@ -139,3 +139,11 @@ details summary { cursor: pointer; margin-bottom: .35rem; }
   .filters label:first-child { grid-column: 1 / -1; }
   .graph-stage { min-height: 290px; }
 }
+.tabs button { flex-shrink: 0; }
+@media (max-width: 560px) {
+  .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+  .tabs button { white-space: normal; font-size: .88rem; line-height: 1.25; }
+  #drift-view .filters label { grid-column: auto; min-width: 0; }
+}
+.proposal, .proposal label { display: grid; gap: .55rem; min-width: 0; }
+.proposal textarea { min-height: 8rem; background: var(--panel); color: var(--ink); font: inherit; }

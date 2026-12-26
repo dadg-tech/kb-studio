@@ -171,13 +171,24 @@ function renderOverview(data) {
     return card;
   });
   $('projects').replaceChildren(...(cards.length ? cards : [element('p', 'No projects in registry.yaml.', 'empty')]));
-  const drifted = data.drifted.map((note) => {
+  const renderQueue = () => {
+    const filter = name => $('review-'+name).value.trim().toLowerCase();
+    const drifted = data.drifted.filter(note =>
+      note.owner.toLowerCase().includes(filter('owner')) &&
+      (!filter('project') || note.projects.some(p=>p.toLowerCase()===filter('project'))) &&
+      note.severity.toLowerCase().includes(filter('severity')) &&
+      (!filter('age') || (note.age!==null && note.age>=Number(filter('age'))))
+    ).map((note) => {
     const row = noteButton(note.title, note.uri, 'row');
+    row.append(element('small',[note.owner || 'Unassigned',note.severity,note.age===null?'Age unknown':note.age+' days',note.reads+' reads'].join(' · ')));
     const changes = note.freshness.details.filter((item) => item.status === 'drifted');
     row.append(element('small', changes.map((item) => item.project + ' (+' + item.commitsBehind + ')').join(', ')));
     return row;
   });
   $('drifted').replaceChildren(...(drifted.length ? drifted : [element('p', 'No drifted notes found.', 'empty')]));
+  };
+  for(const input of document.querySelectorAll('#drift-view input')) input.oninput=renderQueue;
+  renderQueue();
   const projectOptions = new Map(data.projects.map(({ slug, name }) => [slug, name || slug]));
   for (const node of graph.nodes) for (const slug of node.projects) if (!projectOptions.has(slug)) projectOptions.set(slug, slug);
   fillSelect($('search-project'), 'All projects', projectOptions);
@@ -251,7 +262,51 @@ function renderRefs(title, refs, missing) {
   return section;
 }
 
+function proposalForm(note) {
+  const options=note.freshness.details.filter(item=>item.head && note.projects.includes(item.project));
+  if(!options.length || !note.hash) return element('small','No verified repository available','muted');
+  const details=element('details');
+  const form=element('form',null,'proposal');
+  details.append(element('summary','Export review proposal'),form);
+  function field(name,tag,values=[]) {
+    const label=element('label',name);
+    const input=element(tag);
+    for(const value of values) input.append(element('option',value));
+    label.append(input);
+    form.append(label);
+    return input;
+  }
+  const project=field('Project','select',options.map(item=>item.project));
+  const action=field('Decision','select',['confirm','edit','replace','defer']);
+  const reason=field('Reason','input');
+  reason.required=true;
+  reason.maxLength=500;
+  const value=field('New body, replacement URI or review date','textarea');
+  action.onchange=()=>{
+    value.parentElement.hidden=action.value==='confirm';
+    value.required=action.value!=='confirm';
+    value.value=action.value==='edit'?note.body:'';
+  };
+  action.onchange();
+  const download=element('button','Download proposal');
+  download.type='submit';
+  form.append(download);
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const data={schema:'proposal/v1',uri:note.uri,hash:note.hash,project:project.value,
+      head:options.find(item=>item.project===project.value).head,action:action.value,
+      reason:reason.value,value:value.value,expires:new Date(Date.now()+86400000).toISOString()};
+    const link=element('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+    link.download='proposal.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  return details;
+}
+
 async function openNote(uri, trigger) {
+  history.replaceState(null,'','#note='+encodeURIComponent(uri));
   if (!$('inspector').contains(trigger)) noteTrigger = trigger;
   const request = ++noteRequest;
   $('inspector').hidden = false;
@@ -278,9 +333,26 @@ async function openNote(uri, trigger) {
       content.push(element('small', [detail.project, detail.reason, detail.verified, detail.head || 'unknown'].join(' · '), 'muted'));
     }
     for (const finding of note.findings) {
-      content.push(element('p', [finding.rule, finding.status, finding.change, finding.revision, finding.head.slice(0, 12)].join(' · ')));
+      content.push(element('p', [finding.rule, 'line '+finding.line, finding.status, finding.change, finding.revision, finding.head.slice(0, 12)].join(' · ')));
     }
-    content.push(metadata);
+    if (note.answer) {
+      content.push(element('h3','Local KB · '+note.answer.limit+' tokens'),element('pre',note.answer.text));
+      if(note.answer.diff) content.push(element('pre',note.answer.diff));
+    } else content.push(element('small','No matching Local KB answer','muted'));
+    if(Array.isArray(note.frontmatter.consumers)) content.push(element('p','Consumers · '+note.frontmatter.consumers.join(', ')));
+    if(note.decisions.length) {
+      const history=element('section',null,'proposal');
+      const select=element('select');
+      select.setAttribute('aria-label','Decision source');
+      for(const name of new Set(['All sources',...note.decisions.map(row=>row.source)])) select.append(element('option',name));
+      const list=element('div');
+      select.onchange=()=>list.replaceChildren(...note.decisions.filter(row=>!select.selectedIndex||row.source===select.value)
+        .map(row=>element('p',[row.at,row.source,row.author,row.action,row.reason,row.head.slice(0,12)].join(' · '))));
+      select.onchange();
+      history.append(element('h3','Decision history'),select,list,element('small','Export a new proposal to supersede an earlier decision.'));
+      content.push(history);
+    }
+    content.push(proposalForm(note),metadata);
     if (note.body) content.push(body);
     content.push(renderRefs('Outgoing links', note.outgoing, 'No outgoing links.'));
     content.push(renderRefs('Backlinks', note.incoming, 'No backlinks.'));
@@ -293,6 +365,7 @@ async function openNote(uri, trigger) {
 }
 
 function closeNote() {
+  history.replaceState(null,'',location.pathname+location.search);
   noteRequest++;
   selected = undefined;
   $('inspector').hidden = true;
@@ -362,4 +435,7 @@ async function refresh(force = false) {
   }
 }
 $('refresh').addEventListener('click', () => refresh(true));
-refresh();
+refresh().then(()=>{
+  const uri=new URLSearchParams(location.hash.slice(1)).get('note');
+  if(uri?.startsWith('kb://')) openNote(uri,$('refresh'));
+});
