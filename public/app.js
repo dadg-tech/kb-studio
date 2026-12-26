@@ -262,6 +262,49 @@ function renderRefs(title, refs, missing) {
   return section;
 }
 
+function proposalForm(note) {
+  const options=note.freshness.details.filter(item=>item.head && note.projects.includes(item.project));
+  if(!options.length || !note.hash) return element('small','No verified repository available','muted');
+  const details=element('details');
+  const form=element('form',null,'proposal');
+  details.append(element('summary','Export review proposal'),form);
+  function field(name,tag,values=[]) {
+    const label=element('label',name);
+    const input=element(tag);
+    for(const value of values) input.append(element('option',value));
+    label.append(input);
+    form.append(label);
+    return input;
+  }
+  const project=field('Project','select',options.map(item=>item.project));
+  const action=field('Decision','select',['confirm','edit','replace','defer']);
+  const reason=field('Reason','input');
+  reason.required=true;
+  reason.maxLength=500;
+  const value=field('New body, replacement URI or review date','textarea');
+  action.onchange=()=>{
+    value.parentElement.hidden=action.value==='confirm';
+    value.required=action.value!=='confirm';
+    value.value=action.value==='edit'?note.body:'';
+  };
+  action.onchange();
+  const download=element('button','Download proposal');
+  download.type='submit';
+  form.append(download);
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const data={schema:'proposal/v1',uri:note.uri,hash:note.hash,project:project.value,
+      head:options.find(item=>item.project===project.value).head,action:action.value,
+      reason:reason.value,value:value.value,expires:new Date(Date.now()+86400000).toISOString()};
+    const link=element('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+    link.download='proposal.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  return details;
+}
+
 async function openNote(uri, trigger) {
   history.replaceState(null,'','#note='+encodeURIComponent(uri));
   if (!$('inspector').contains(trigger)) noteTrigger = trigger;
@@ -297,7 +340,7 @@ async function openNote(uri, trigger) {
       if(note.answer.diff) content.push(element('pre',note.answer.diff));
     } else content.push(element('small','No matching Local KB answer','muted'));
     if(Array.isArray(note.frontmatter.consumers)) content.push(element('p','Consumers · '+note.frontmatter.consumers.join(', ')));
-    content.push(metadata);
+    content.push(proposalForm(note),metadata);
     if (note.body) content.push(body);
     content.push(renderRefs('Outgoing links', note.outgoing, 'No outgoing links.'));
     content.push(renderRefs('Backlinks', note.incoming, 'No backlinks.'));
