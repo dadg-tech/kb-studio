@@ -340,6 +340,18 @@ async function openNote(uri, trigger) {
       if(note.answer.diff) content.push(element('pre',note.answer.diff));
     } else content.push(element('small','No matching Local KB answer','muted'));
     if(Array.isArray(note.frontmatter.consumers)) content.push(element('p','Consumers · '+note.frontmatter.consumers.join(', ')));
+    if(note.decisions.length) {
+      const history=element('section',null,'proposal');
+      const select=element('select');
+      select.setAttribute('aria-label','Decision source');
+      for(const name of new Set(['All sources',...note.decisions.map(row=>row.source)])) select.append(element('option',name));
+      const list=element('div');
+      select.onchange=()=>list.replaceChildren(...note.decisions.filter(row=>!select.selectedIndex||row.source===select.value)
+        .map(row=>element('p',[row.at,row.source,row.author,row.action,row.reason,row.head.slice(0,12)].join(' · '))));
+      select.onchange();
+      history.append(element('h3','Decision history'),select,list,element('small','Export a new proposal to supersede an earlier decision.'));
+      content.push(history);
+    }
     content.push(proposalForm(note),metadata);
     if (note.body) content.push(body);
     content.push(renderRefs('Outgoing links', note.outgoing, 'No outgoing links.'));

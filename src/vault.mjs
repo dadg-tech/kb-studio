@@ -289,7 +289,34 @@ export async function loadVault(directory, {reportsDir = process.env.KB_REPORTS_
           }
         } catch { answer=null; }
       }
-      return { ...note, frontmatter, findings, answer, section, incoming: incoming.get(note.uri) ?? [], freshness: freshness.get(note.uri) };
+      return { ...note, frontmatter, findings, answer, decisions:await decisions(note,repos), section, incoming: incoming.get(note.uri) ?? [], freshness: freshness.get(note.uri) };
     },
   };
+}
+
+async function decisions(note,repos) {
+  const config=process.env.KB_DECISION_SOURCES;
+  if(!config) return [];
+  const rows=[];
+  try {
+    const sources=JSON.parse(await readLocal(await realpath(path.dirname(config)),config,65536));
+    for(const source of sources) {
+      if(source.enabled!==true || !/^[\w.-]{1,60}$/.test(source.id) || !note.projects.includes(source.project) ||
+          !repos.get(source.project)?.head || !path.isAbsolute(source.directory)) continue;
+      try {
+        const root=await realpath(source.directory);
+        for(const name of (await readdir(root)).filter(n=>n.endsWith('.decision.json')).sort()) {
+          try {
+            const d=JSON.parse(await readLocal(root,path.join(root,name),65536));
+            if(d.uri!==note.uri || d.project!==source.project || !['confirm','edit','replace','defer'].includes(d.action) ||
+              typeof d.reason!=='string' || !/^[a-f0-9]{40,64}$/.test(d.head) ||
+              ![d.hash,d.after].every(x=>/^[a-f0-9]{64}$/.test(x))) continue;
+            rows.push({source:source.id,author:String(d.author||'unknown'),at:String(d.at||''),action:d.action,
+              reason:d.reason.slice(0,500),head:d.head,hash:d.hash,after:d.after});
+          } catch {}
+        }
+      } catch {}
+    }
+  } catch {return [];}
+  return rows.sort((a,b)=>a.at.localeCompare(b.at)||a.hash.localeCompare(b.hash));
 }
